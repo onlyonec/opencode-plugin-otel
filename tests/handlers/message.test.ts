@@ -320,6 +320,46 @@ describe("handleMessagePartUpdated", () => {
   })
 })
 
+describe("handleMessageUpdated — provider attribute", () => {
+  test("includes provider attr on token counters", async () => {
+    const { ctx, counters } = makeCtx()
+    await handleMessageUpdated(makeAssistantMessageUpdated({ providerID: "github-copilot" }), ctx)
+    const inputCall = counters.token.calls.find((c) => c.attrs["type"] === "input")!
+    expect(inputCall.attrs["provider"]).toBe("github-copilot")
+  })
+
+  test("includes provider attr on cost counter", async () => {
+    const { ctx, counters } = makeCtx()
+    await handleMessageUpdated(makeAssistantMessageUpdated({ providerID: "opencode-go" }), ctx)
+    expect(counters.cost.calls.at(0)!.attrs["provider"]).toBe("opencode-go")
+  })
+
+  test("includes provider attr on cache counters", async () => {
+    const { ctx, counters } = makeCtx()
+    await handleMessageUpdated(
+      makeAssistantMessageUpdated({ providerID: "anthropic", tokens: { input: 100, output: 50, reasoning: 0, cache: { read: 10, write: 5 } } }),
+      ctx,
+    )
+    expect(counters.cache.calls.at(0)!.attrs["provider"]).toBe("anthropic")
+  })
+
+  test("includes provider attr on message counter", async () => {
+    const { ctx, counters } = makeCtx()
+    await handleMessageUpdated(makeAssistantMessageUpdated({ providerID: "github-copilot" }), ctx)
+    expect(counters.message.calls.at(0)!.attrs["provider"]).toBe("github-copilot")
+  })
+
+  test("provider attr consistent across token counter types", async () => {
+    const { ctx, counters } = makeCtx()
+    await handleMessageUpdated(
+      makeAssistantMessageUpdated({ providerID: "opencode-go", tokens: { input: 100, output: 50, reasoning: 10, cache: { read: 20, write: 5 } } }),
+      ctx,
+    )
+    const providers = counters.token.calls.map((c) => c.attrs["provider"])
+    expect(providers.every((p) => p === "opencode-go")).toBe(true)
+  })
+})
+
 describe("handleMessageUpdated — agent attribute", () => {
   test("includes agent attr on token counters from session totals", async () => {
     const { ctx, counters } = makeCtx()
